@@ -194,30 +194,32 @@ class PrivateCallDatabase private constructor(context: Context) {
             list
         }
 
-        override suspend fun insertRecording(recording: RecordingEntity) = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                val values = ContentValues().apply {
-                    put("id", recording.id)
-                    put("encryptedCallerRef", recording.encryptedCallerRef)
-                    put("callerDisplay", recording.callerDisplay)
-                    put("recordingDate", recording.recordingDate)
-                    put("durationSeconds", recording.durationSeconds)
-                    put("encryptedFilePath", recording.encryptedFilePath)
-                    put("fileSizeBytes", recording.fileSizeBytes)
-                    put("uploadStatus", recording.uploadStatus)
-                    put("s3ObjectKey", recording.s3ObjectKey)
-                    put("createdAt", recording.createdAt)
+        override suspend fun insertRecording(recording: RecordingEntity) {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    val values = ContentValues().apply {
+                        put("id", recording.id)
+                        put("encryptedCallerRef", recording.encryptedCallerRef)
+                        put("callerDisplay", recording.callerDisplay)
+                        put("recordingDate", recording.recordingDate)
+                        put("durationSeconds", recording.durationSeconds)
+                        put("encryptedFilePath", recording.encryptedFilePath)
+                        put("fileSizeBytes", recording.fileSizeBytes)
+                        put("uploadStatus", recording.uploadStatus)
+                        put("s3ObjectKey", recording.s3ObjectKey)
+                        put("createdAt", recording.createdAt)
+                    }
+                    db.insertWithOnConflict(
+                        "recordings",
+                        null,
+                        values,
+                        SQLiteDatabase.CONFLICT_REPLACE
+                    )
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteRecordingDao", "Error inserting recording: ${e.message}")
                 }
-                db.insertWithOnConflict(
-                    "recordings",
-                    null,
-                    values,
-                    SQLiteDatabase.CONFLICT_REPLACE
-                )
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteRecordingDao", "Error inserting recording: ${e.message}")
             }
         }
 
@@ -225,16 +227,18 @@ class PrivateCallDatabase private constructor(context: Context) {
             insertRecording(recording)
         }
 
-        override suspend fun updateUploadStatus(id: String, status: String) = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                val values = ContentValues().apply {
-                    put("uploadStatus", status)
+        override suspend fun updateUploadStatus(id: String, status: String) {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    val values = ContentValues().apply {
+                        put("uploadStatus", status)
+                    }
+                    db.update("recordings", values, "id = ?", arrayOf(id))
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteRecordingDao", "Error updating upload status: ${e.message}")
                 }
-                db.update("recordings", values, "id = ?", arrayOf(id))
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteRecordingDao", "Error updating upload status: ${e.message}")
             }
         }
 
@@ -242,23 +246,27 @@ class PrivateCallDatabase private constructor(context: Context) {
             deleteRecordingById(recording.id)
         }
 
-        override suspend fun deleteRecordingById(id: String) = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                db.delete("recordings", "id = ?", arrayOf(id))
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteRecordingDao", "Error deleting recording: ${e.message}")
+        override suspend fun deleteRecordingById(id: String) {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    db.delete("recordings", "id = ?", arrayOf(id))
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteRecordingDao", "Error deleting recording: ${e.message}")
+                }
             }
         }
 
-        override suspend fun deleteAllRecordings() = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                db.delete("recordings", null, null)
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteRecordingDao", "Error deleting all recordings: ${e.message}")
+        override suspend fun deleteAllRecordings() {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    db.delete("recordings", null, null)
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteRecordingDao", "Error deleting all recordings: ${e.message}")
+                }
             }
         }
     }
@@ -302,38 +310,42 @@ class PrivateCallDatabase private constructor(context: Context) {
 
         override fun getRecentLogsFlow(): Flow<List<CallScreeningLogEntity>> = _logsFlow.asStateFlow()
 
-        override suspend fun insertLog(log: CallScreeningLogEntity) = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                val values = ContentValues().apply {
-                    put("id", log.id)
-                    put("rawNumber", log.rawNumber)
-                    put("normalizedE164", log.normalizedE164)
-                    put("contactName", log.contactName)
-                    put("classification", log.classification)
-                    put("capabilityState", log.capabilityState)
-                    put("timestamp", log.timestamp)
-                    put("notes", log.notes)
+        override suspend fun insertLog(log: CallScreeningLogEntity) {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    val values = ContentValues().apply {
+                        put("id", log.id)
+                        put("rawNumber", log.rawNumber)
+                        put("normalizedE164", log.normalizedE164)
+                        put("contactName", log.contactName)
+                        put("classification", log.classification)
+                        put("capabilityState", log.capabilityState)
+                        put("timestamp", log.timestamp)
+                        put("notes", log.notes)
+                    }
+                    db.insertWithOnConflict(
+                        "call_screening_logs",
+                        null,
+                        values,
+                        SQLiteDatabase.CONFLICT_REPLACE
+                    )
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteCallScreeningLogDao", "Error inserting log: ${e.message}")
                 }
-                db.insertWithOnConflict(
-                    "call_screening_logs",
-                    null,
-                    values,
-                    SQLiteDatabase.CONFLICT_REPLACE
-                )
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteCallScreeningLogDao", "Error inserting log: ${e.message}")
             }
         }
 
-        override suspend fun clearLogs() = withContext(Dispatchers.IO) {
-            try {
-                val db = dbHelper.writableDatabase
-                db.delete("call_screening_logs", null, null)
-                refreshFlow()
-            } catch (e: Exception) {
-                Log.e("SQLiteCallScreeningLogDao", "Error clearing logs: ${e.message}")
+        override suspend fun clearLogs() {
+            withContext(Dispatchers.IO) {
+                try {
+                    val db = dbHelper.writableDatabase
+                    db.delete("call_screening_logs", null, null)
+                    refreshFlow()
+                } catch (e: Exception) {
+                    Log.e("SQLiteCallScreeningLogDao", "Error clearing logs: ${e.message}")
+                }
             }
         }
     }

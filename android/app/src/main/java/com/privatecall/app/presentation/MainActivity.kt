@@ -86,24 +86,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             PrivateCallTheme {
                 val recentEvents by CallEventBus.recentEvents.collectAsState()
-                val capabilityReport = remember {
-                    try {
-                        capabilityProvider.checkCapability()
-                    } catch (e: Exception) {
-                        RecordingCapabilityReport(
-                            state = CapabilityState.UNAVAILABLE,
-                            deviceManufacturer = Build.MANUFACTURER.orEmpty(),
-                            deviceModel = Build.MODEL.orEmpty(),
-                            androidApiLevel = Build.VERSION.SDK_INT,
-                            reason = "Capability detection active."
-                        )
-                    }
-                }
-                val recordings by try {
-                    database.recordingDao().getAllRecordingsFlow().collectAsState(initial = emptyList())
-                } catch (e: Exception) {
-                    remember { mutableStateOf(emptyList<RecordingEntity>()) }
-                }
+                val capabilityReport = remember { capabilityProvider.checkCapability() }
+                val recordings by database.recordingDao().getAllRecordingsFlow().collectAsState(initial = emptyList())
 
                 if (!hasCompletedOnboarding && !isRoleGranted) {
                     OnboardingScreen(
