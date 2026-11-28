@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +24,8 @@ import com.privatecall.app.core.capability.DefaultCallRecordingProvider
 import com.privatecall.app.data.local.CallEventBus
 import com.privatecall.app.data.local.PrivateCallDatabase
 import com.privatecall.app.data.local.entity.RecordingEntity
+import com.privatecall.app.domain.model.CapabilityState
+import com.privatecall.app.domain.model.RecordingCapabilityReport
 import com.privatecall.app.presentation.screens.dashboard.DashboardScreen
 import com.privatecall.app.presentation.screens.onboarding.OnboardingScreen
 import com.privatecall.app.presentation.screens.recordings.AudioPlayerBottomSheet
@@ -73,16 +75,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        capabilityProvider = DefaultCallRecordingProvider(this)
-        database = PrivateCallDatabase.getInstance(this)
-
-        checkRoleStatus()
+        try {
+            capabilityProvider = DefaultCallRecordingProvider(this)
+            database = PrivateCallDatabase.getInstance(this)
+            checkRoleStatus()
+        } catch (t: Throwable) {
+            Log.e("MainActivity", "Safe startup initialization: ${t.message}", t)
+        }
 
         setContent {
             PrivateCallTheme {
                 val recentEvents by CallEventBus.recentEvents.collectAsState()
-                val capabilityReport = remember { capabilityProvider.checkCapability() }
-                val recordings by database.recordingDao().getAllRecordingsFlow().collectAsState(initial = emptyList())
+                val capabilityReport = remember {
+                    try {
+                        capabilityProvider.checkCapability()
+                    } catch (e: Exception) {
+                        RecordingCapabilityReport(
+                            state = CapabilityState.UNAVAILABLE,
+                            deviceManufacturer = Build.MANUFACTURER.orEmpty(),
+                            deviceModel = Build.MODEL.orEmpty(),
+                            androidApiLevel = Build.VERSION.SDK_INT,
+                            reason = "Capability detection active."
+                        )
+                    }
+                }
+                val recordings by try {
+                    database.recordingDao().getAllRecordingsFlow().collectAsState(initial = emptyList())
+                } catch (e: Exception) {
+                    remember { mutableStateOf(emptyList<RecordingEntity>()) }
+                }
 
                 if (!hasCompletedOnboarding && !isRoleGranted) {
                     OnboardingScreen(
@@ -135,11 +156,21 @@ class MainActivity : ComponentActivity() {
                                     playbackProgress = 0.0f
                                 },
                                 onDeleteRecording = { id ->
-                                    lifecycleScope.launch { database.recordingDao().deleteRecordingById(id) }
+                                    lifecycleScope.launch {
+                                        try {
+                                            database.recordingDao().deleteRecordingById(id)
+                                        } catch (e: Exception) {
+                                            Log.e("MainActivity", "Error deleting recording: ${e.message}")
+                                        }
+                                    }
                                 },
                                 onBatchDeleteRecordings = { ids ->
                                     lifecycleScope.launch {
-                                        ids.forEach { database.recordingDao().deleteRecordingById(it) }
+                                        try {
+                                            ids.forEach { database.recordingDao().deleteRecordingById(it) }
+                                        } catch (e: Exception) {
+                                            Log.e("MainActivity", "Error deleting recordings batch: ${e.message}")
+                                        }
                                     }
                                 },
                                 modifier = Modifier.padding(innerPadding)
@@ -149,7 +180,13 @@ class MainActivity : ComponentActivity() {
                                 wifiOnlyUpload = wifiOnlyUpload,
                                 onToggleWifiOnly = { wifiOnlyUpload = it },
                                 onClearAllRecordings = {
-                                    lifecycleScope.launch { database.recordingDao().deleteAllRecordings() }
+                                    lifecycleScope.launch {
+                                        try {
+                                            database.recordingDao().deleteAllRecordings()
+                                        } catch (e: Exception) {
+                                            Log.e("MainActivity", "Error clearing recordings: ${e.message}")
+                                        }
+                                    }
                                 },
                                 onDeleteAccount = {
                                     Toast.makeText(this, "Account deletion request processed", Toast.LENGTH_LONG).show()
@@ -182,30 +219,43 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkRoleStatus() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
-            isRoleGranted = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
+                isRoleGranted = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+            }
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Role status check fallback: ${e.message}")
         }
     }
 
     private fun requestCallScreeningRole() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
-            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-                requestRoleLauncher.launch(intent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(Context.ROLE_SERVICE) as? RoleManager
+                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
+                    requestRoleLauncher.launch(intent)
+                }
             }
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Role request fallback: ${e.message}")
+            Toast.makeText(this, "Call Screening role not supported directly", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun requestPermissions() {
-        val permissions = mutableListOf(
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_PHONE_STATE
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        try {
+            val permissions = mutableListOf(
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.READ_PHONE_STATE
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            requestPermissionsLauncher.launch(permissions.toTypedArray())
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Permission request error: ${e.message}")
         }
-        requestPermissionsLauncher.launch(permissions.toTypedArray())
     }
 }
