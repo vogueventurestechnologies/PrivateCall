@@ -1,0 +1,27 @@
+# Git ignore for PrivateCall
+
+# Gradle and Android
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+.cxx/
+
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+*.db
+*.sqlite3
+.pytest_cache/
+
+# OS specific
+.DS_Store
+Thumbs.db
