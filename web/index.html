@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PrivateCall – Call Management</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { width: 0px; height: 0px; }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 font-sans antialiased min-h-screen flex flex-col justify-between selection:bg-blue-100">
+
+  <!-- Mobile Top Header Bar -->
+  <header class="bg-white border-b border-slate-200/80 px-4 py-3 sticky top-0 z-30 flex items-center justify-between shadow-2xs">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+        PC
+      </div>
+      <div>
+        <h1 class="text-base font-bold text-slate-900 leading-tight">PrivateCall</h1>
+        <p class="text-[10px] text-slate-500 font-medium">Privacy-First Call Screening</p>
+      </div>
+    </div>
+    <span class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-[9px] font-bold tracking-wider uppercase">
+      Zero-Knowledge
+    </span>
+  </header>
+
+  <!-- Main Scrollable Screen Content -->
+  <main class="flex-1 p-4 max-w-md mx-auto w-full pb-24" id="main-content">
+
+    <!-- ================= TAB: DASHBOARD ================= -->
+    <div id="tab-dashboard" class="space-y-4">
+      
+      <!-- Capability Notice Banner -->
+      <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 shadow-2xs">
+        <div class="flex items-start gap-2.5">
+          <span class="text-amber-600 text-sm mt-0.5">⚠️</span>
+          <div class="flex-1">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-slate-900">Hardware & OS Notice</h4>
+              <span class="text-[9px] font-mono font-bold bg-amber-200/70 px-1.5 py-0.5 rounded text-amber-900">RESTRICTED</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-1 leading-snug">
+              Call recording is not supported on this device. Unknown-number detection is still available.
+            </p>
+            <div class="mt-2 pt-2 border-t border-amber-200/60 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+              <span>Android API 34</span>
+              <span>100% On-Device Matching</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Telecom Call Simulator for Friends to Test -->
+      <div class="bg-blue-50/60 border border-blue-200 p-3 rounded-2xl space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold text-blue-900">
+          <span>Incoming Call Simulator</span>
+          <span class="text-[9px] text-blue-600 font-normal">Tap to test detection</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="simulateCall('UNKNOWN')" class="py-2 px-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold text-xs rounded-xl shadow-xs transition">
+            + Unknown Caller
+          </button>
+          <button onclick="simulateCall('SAVED')" class="py-2 px-3 bg-white border border-slate-300 hover:bg-slate-50 active:scale-95 text-slate-800 font-semibold text-xs rounded-xl shadow-xs transition">
+            + Saved Contact
+          </button>
+        </div>
+      </div>
+
+      <!-- Metrics Row -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+          <span class="text-[10px] font-medium text-slate-500">Unknown</span>
+          <div class="text-lg font-bold text-blue-600" id="stat-unknown">3</div>
+          <span class="text-[9px] text-slate-400">Screened</span>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+          <span class="text-[10px] font-medium text-slate-500">Saved</span>
+          <div class="text-lg font-bold text-emerald-600" id="stat-saved">6</div>
+          <span class="text-[9px] text-slate-400">Bypassed</span>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+          <span class="text-[10px] font-medium text-slate-500">Withheld</span>
+          <div class="text-lg font-bold text-amber-600" id="stat-withheld">1</div>
+          <span class="text-[9px] text-slate-400">Filtered</span>
+        </div>
+      </div>
+
+      <!-- Feed Header -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between px-0.5">
+          <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Screened Incoming Feed</h3>
+          <span class="text-[10px] text-slate-400 font-medium">Local ContactsContract</span>
+        </div>
+
+        <div id="activity-feed" class="space-y-2">
+          <!-- Item 1 -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">?</div>
+              <div>
+                <div class="text-xs font-bold text-slate-900">+1 (555) 019-9482</div>
+                <div class="text-[10px] text-slate-500">Unknown Caller • 11:32 AM</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">Unknown</span>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">✓</div>
+              <div>
+                <div class="text-xs font-bold text-slate-900">Alice Smith</div>
+                <div class="text-[10px] text-slate-500">Saved Contact • 10:15 AM</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Bypassed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB: RECORDINGS ================= -->
+    <div id="tab-recordings" class="space-y-3.5 hidden">
+      <div class="pt-1 flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 tracking-tight">Recordings Vault</h2>
+          <p class="text-xs text-slate-500">AES-256-GCM Encrypted</p>
+        </div>
+        <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[9px] font-bold">
+          Hardware KeyStore
+        </span>
+      </div>
+
+      <input type="text" placeholder="Search by caller reference..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs">
+
+      <div class="space-y-2.5">
+        <div onclick="openAudioPlayer('+1 (555) 019-9482', 45)" class="bg-white p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 cursor-pointer shadow-2xs flex items-center justify-between transition active:scale-98">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">▶</div>
+            <div>
+              <div class="text-xs font-bold text-slate-900">+1 (555) 019-9482</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">00:45 • 256 KB • AES-256-GCM</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[9px] font-bold">Uploaded</span>
+        </div>
+
+        <div onclick="openAudioPlayer('+44 20 7946 0912', 128)" class="bg-white p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 cursor-pointer shadow-2xs flex items-center justify-between transition active:scale-98">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">▶</div>
+            <div>
+              <div class="text-xs font-bold text-slate-900">+44 20 7946 0912</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">02:08 • 780 KB • AES-256-GCM</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full text-[9px] font-bold">Pending Sync</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB: SETTINGS ================= -->
+    <div id="tab-settings" class="space-y-4 hidden">
+      <div class="pt-1">
+        <h2 class="text-xl font-bold text-slate-900 tracking-tight">Settings</h2>
+        <p class="text-xs text-slate-500">Security & Privacy Governance</p>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-3 shadow-2xs">
+        <h4 class="text-xs font-bold text-slate-900">Network Sync Policy</h4>
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-medium text-slate-800">Upload over Wi-Fi only</div>
+            <div class="text-[10px] text-slate-400">Save cellular mobile data</div>
+          </div>
+          <input type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded">
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2 text-xs shadow-2xs">
+        <h4 class="text-xs font-bold text-slate-900">Zero-Knowledge Vault</h4>
+        <div class="flex justify-between py-1 border-b border-slate-100 text-[11px]">
+          <span class="text-slate-500">Cipher</span>
+          <span class="font-mono font-semibold text-slate-800">AES-256-GCM</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-slate-100 text-[11px]">
+          <span class="text-slate-500">Contact Matching</span>
+          <span class="font-semibold text-emerald-600">100% On-Device</span>
+        </div>
+        <div class="flex justify-between py-1 text-[11px]">
+          <span class="text-slate-500">Cloud Storage</span>
+          <span class="font-semibold text-slate-800">Ciphertext Only</span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Audio Player Bottom Sheet Modal -->
+  <div id="audio-sheet" class="fixed inset-x-0 bottom-16 bg-white border-t border-slate-200 shadow-2xl rounded-t-3xl p-4 max-w-md mx-auto transform translate-y-full transition-transform duration-300 z-40">
+    <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-2.5"></div>
+    <div class="flex items-center justify-between mb-2">
+      <div>
+        <div id="sheet-caller-num" class="text-xs font-bold text-slate-900">+1 (555) 019-9482</div>
+        <div class="text-[10px] text-blue-600 font-semibold flex items-center gap-1">
+          🔒 AES-256-GCM Decrypted
+        </div>
+      </div>
+      <button onclick="closeAudioPlayer()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1">✕</button>
+    </div>
+
+    <!-- Scrubber -->
+    <input type="range" min="0" max="100" value="35" class="w-full accent-blue-600 h-1 bg-slate-200 rounded-lg">
+    <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+      <span>00:15</span>
+      <span id="sheet-duration">00:45</span>
+    </div>
+
+    <!-- Controls -->
+    <div class="mt-3 flex items-center justify-between">
+      <div class="flex gap-1 text-[10px] font-semibold text-slate-600">
+        <span class="px-2 py-0.5 rounded bg-slate-100">0.75x</span>
+        <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">1.0x</span>
+        <span class="px-2 py-0.5 rounded bg-slate-100">1.5x</span>
+      </div>
+      <button class="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+        ⏸
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/90 h-16 max-w-md mx-auto flex items-center justify-around z-30">
+    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center gap-1 text-blue-600 font-semibold text-[10px]">
+      <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      Dashboard
+    </button>
+    <button onclick="switchTab('recordings')" id="nav-recordings" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-[10px]">
+      <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 3v9.28c-.47-.17-.97-.28-1.5-.28C8.01 12 6 14.01 6 16.5S8.01 21 10.5 21c2.31 0 4.2-1.75 4.45-4H15V6h4V3h-7z"/></svg>
+      Recordings
+    </button>
+    <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-[10px]">
+      <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      Settings
+    </button>
+  </nav>
+
+<script>
+  let unknownCount = 3;
+  let savedCount = 6;
+
+  function switchTab(tab) {
+    ['dashboard', 'recordings', 'settings'].forEach(t => {
+      const el = document.getElementById('tab-' + t);
+      const nav = document.getElementById('nav-' + t);
+      if (t === tab) {
+        el.classList.remove('hidden');
+        nav.classList.add('text-blue-600', 'font-semibold');
+        nav.classList.remove('text-slate-400', 'font-medium');
+      } else {
+        el.classList.add('hidden');
+        nav.classList.remove('text-blue-600', 'font-semibold');
+        nav.classList.add('text-slate-400', 'font-medium');
+      }
+    });
+  }
+
+  function simulateCall(type) {
+    const feed = document.getElementById('activity-feed');
+    const newCard = document.createElement('div');
+    newCard.className = "bg-white p-3 rounded-xl border border-blue-400 shadow-md flex items-center justify-between transition animate-pulse";
+
+    if (type === 'UNKNOWN') {
+      unknownCount++;
+      document.getElementById('stat-unknown').innerText = unknownCount;
+      const num = `+1 (555) 01${Math.floor(10 + Math.random() * 89)}-${Math.floor(1000 + Math.random() * 8999)}`;
+      newCard.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">?</div>
+          <div>
+            <div class="text-xs font-bold text-slate-900">${num}</div>
+            <div class="text-[10px] text-slate-500">Unknown Caller • Just now</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">Unknown</span>
+      `;
+    } else {
+      savedCount++;
+      document.getElementById('stat-saved').innerText = savedCount;
+      newCard.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">✓</div>
+          <div>
+            <div class="text-xs font-bold text-slate-900">Dr. Marcus Webb</div>
+            <div class="text-[10px] text-slate-500">Saved Contact • Just now</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Bypassed</span>
+      `;
+    }
+
+    feed.prepend(newCard);
+    setTimeout(() => newCard.classList.remove('animate-pulse', 'border-blue-400'), 1500);
+  }
+
+  function openAudioPlayer(caller, totalSeconds) {
+    document.getElementById('sheet-caller-num').innerText = caller;
+    const min = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const sec = String(totalSeconds % 60).padStart(2, '0');
+    document.getElementById('sheet-duration').innerText = `${min}:${sec}`;
+    document.getElementById('audio-sheet').classList.remove('translate-y-full');
+  }
+
+  function closeAudioPlayer() {
+    document.getElementById('audio-sheet').classList.add('translate-y-full');
+  }
+</script>
+
+</body>
+</html>

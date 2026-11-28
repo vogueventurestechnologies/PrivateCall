@@ -1,0 +1,8 @@
+{
+  "name": "privatecall-app",
+  "version": "1.0.0",
+  "description": "PrivateCall Privacy-First Call Management Application",
+  "scripts": {
+    "build": "echo 'Static web build ready'"
+  }
+}
