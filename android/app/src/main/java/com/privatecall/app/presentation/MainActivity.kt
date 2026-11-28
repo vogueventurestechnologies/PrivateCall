@@ -3,7 +3,6 @@ package com.privatecall.app.presentation
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -11,37 +10,58 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.privatecall.app.core.capability.DefaultCallRecordingProvider
 import com.privatecall.app.data.local.CallEventBus
-import com.privatecall.app.domain.model.CallEvent
-import com.privatecall.app.domain.model.RecordingCapabilityReport
+import com.privatecall.app.data.local.PrivateCallDatabase
+import com.privatecall.app.data.local.entity.RecordingEntity
 import com.privatecall.app.presentation.screens.dashboard.DashboardScreen
 import com.privatecall.app.presentation.screens.onboarding.OnboardingScreen
+import com.privatecall.app.presentation.screens.recordings.AudioPlayerBottomSheet
+import com.privatecall.app.presentation.screens.recordings.RecordingsScreen
+import com.privatecall.app.presentation.screens.settings.SettingsScreen
 import com.privatecall.app.presentation.theme.BackgroundLight
+import com.privatecall.app.presentation.theme.PrimaryBlue
 import com.privatecall.app.presentation.theme.PrivateCallTheme
+import com.privatecall.app.presentation.theme.SurfaceLight
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var capabilityProvider: DefaultCallRecordingProvider
+    private lateinit var database: PrivateCallDatabase
+
     private var isRoleGranted by mutableStateOf(false)
     private var hasCompletedOnboarding by mutableStateOf(false)
+    private var selectedTab by mutableStateOf(0)
 
-    // RoleManager contract for Android Call Screening Role
+    // Player state
+    private var activePlayingRecording by mutableStateOf<RecordingEntity?>(null)
+    private var isPlaying by mutableStateOf(false)
+    private var playbackProgress by mutableStateOf(0.0f)
+    private var playbackSpeed by mutableStateOf(1.0f)
+
+    // Settings state
+    private var wifiOnlyUpload by mutableStateOf(true)
+
     private val requestRoleLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
             isRoleGranted = true
-            Toast.makeText(this, "Call Screening Role successfully granted", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(this, "Call Screening Role was declined", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Call Screening Role granted", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Permissions launcher
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -54,31 +74,107 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         capabilityProvider = DefaultCallRecordingProvider(this)
+        database = PrivateCallDatabase.getInstance(this)
 
         checkRoleStatus()
 
         setContent {
             PrivateCallTheme {
-                Surface(
-                    color = BackgroundLight,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    val recentEvents by CallEventBus.recentEvents.collectAsState()
-                    val capabilityReport = remember { capabilityProvider.checkCapability() }
+                val recentEvents by CallEventBus.recentEvents.collectAsState()
+                val capabilityReport = remember { capabilityProvider.checkCapability() }
+                val recordings by database.recordingDao().getAllRecordingsFlow().collectAsState(initial = emptyList())
 
-                    if (!hasCompletedOnboarding && !isRoleGranted) {
-                        OnboardingScreen(
-                            onRequestCallScreeningRole = { requestCallScreeningRole() },
-                            onRequestPermissions = { requestPermissions() },
-                            onCompleteOnboarding = { hasCompletedOnboarding = true }
-                        )
-                    } else {
-                        DashboardScreen(
-                            capabilityReport = capabilityReport,
-                            recentEvents = recentEvents,
-                            onNavigateToRecordings = { /* Navigation to recordings */ },
-                            onNavigateToSettings = { /* Navigation to settings */ }
-                        )
+                if (!hasCompletedOnboarding && !isRoleGranted) {
+                    OnboardingScreen(
+                        onRequestCallScreeningRole = { requestCallScreeningRole() },
+                        onRequestPermissions = { requestPermissions() },
+                        onCompleteOnboarding = { hasCompletedOnboarding = true }
+                    )
+                } else {
+                    Scaffold(
+                        bottomBar = {
+                            NavigationBar(containerColor = SurfaceLight) {
+                                NavigationBarItem(
+                                    selected = selectedTab == 0,
+                                    onClick = { selectedTab = 0 },
+                                    icon = { Icon(Icons.Default.Home, contentDescription = "Dashboard") },
+                                    label = { Text("Dashboard") },
+                                    colors = NavigationBarItemDefaults.colors(selectedIconColor = PrimaryBlue)
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == 1,
+                                    onClick = { selectedTab = 1 },
+                                    icon = { Icon(Icons.Default.GraphicEq, contentDescription = "Recordings") },
+                                    label = { Text("Recordings") },
+                                    colors = NavigationBarItemDefaults.colors(selectedIconColor = PrimaryBlue)
+                                )
+                                NavigationBarItem(
+                                    selected = selectedTab == 2,
+                                    onClick = { selectedTab = 2 },
+                                    icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
+                                    label = { Text("Settings") },
+                                    colors = NavigationBarItemDefaults.colors(selectedIconColor = PrimaryBlue)
+                                )
+                            }
+                        },
+                        containerColor = BackgroundLight
+                    ) { innerPadding ->
+                        when (selectedTab) {
+                            0 -> DashboardScreen(
+                                capabilityReport = capabilityReport,
+                                recentEvents = recentEvents,
+                                onNavigateToRecordings = { selectedTab = 1 },
+                                onNavigateToSettings = { selectedTab = 2 },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            1 -> RecordingsScreen(
+                                recordings = recordings,
+                                onPlayRecording = { rec ->
+                                    activePlayingRecording = rec
+                                    isPlaying = true
+                                    playbackProgress = 0.0f
+                                },
+                                onDeleteRecording = { id ->
+                                    lifecycleScope.launch { database.recordingDao().deleteRecordingById(id) }
+                                },
+                                onBatchDeleteRecordings = { ids ->
+                                    lifecycleScope.launch {
+                                        ids.forEach { database.recordingDao().deleteRecordingById(it) }
+                                    }
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            2 -> SettingsScreen(
+                                capabilityReport = capabilityReport,
+                                wifiOnlyUpload = wifiOnlyUpload,
+                                onToggleWifiOnly = { wifiOnlyUpload = it },
+                                onClearAllRecordings = {
+                                    lifecycleScope.launch { database.recordingDao().deleteAllRecordings() }
+                                },
+                                onDeleteAccount = {
+                                    Toast.makeText(this, "Account deletion request processed", Toast.LENGTH_LONG).show()
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+
+                        // Audio Player Modal Bottom Sheet
+                        activePlayingRecording?.let { rec ->
+                            AudioPlayerBottomSheet(
+                                recording = rec,
+                                isPlaying = isPlaying,
+                                progress = playbackProgress,
+                                currentSeconds = (rec.durationSeconds * playbackProgress).toInt(),
+                                playbackSpeed = playbackSpeed,
+                                onTogglePlayPause = { isPlaying = !isPlaying },
+                                onSeek = { playbackProgress = it },
+                                onChangeSpeed = { playbackSpeed = it },
+                                onDismiss = {
+                                    isPlaying = false
+                                    activePlayingRecording = null
+                                }
+                            )
+                        }
                     }
                 }
             }
